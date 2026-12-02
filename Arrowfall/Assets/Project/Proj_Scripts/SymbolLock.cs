@@ -71,7 +71,7 @@ public class SymbolLock : MonoBehaviour
             return;
         }
 
-        bool bossIsDead = (boss == null || boss.IsDead());
+        bool bossIsDead = (boss != null && boss.IsDead());
 
         if (!puzzleOpen)
         {
