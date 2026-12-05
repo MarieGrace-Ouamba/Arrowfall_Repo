@@ -1,3 +1,12 @@
+// NumberPuzzle.cs
+// Rayan Alduhaiman
+// IT 485/585 - ArrowFall
+// The puzzle that opens the castle gate.
+// A number appears on screen and the player has to shoot the target with that
+// number before the timer runs out. There are a few warm-up rounds, then the
+// main rounds, which get faster. Too many misses restart the main rounds.
+// The whole puzzle runs as one coroutine (RunPuzzle), read from top to bottom.
+
 using System.Collections;
 using TMPro;
 using UnityEngine;
@@ -5,6 +14,7 @@ using UnityEngine.UI;
 
 public class NumberPuzzle : MonoBehaviour
 {
+    // What happened in the current round.
     enum Result
     {
         None,
@@ -19,7 +29,7 @@ public class NumberPuzzle : MonoBehaviour
     [Header("UI")]
     public GameObject panel;
     public Image panelImage;
-    public TMP_Text displayText;
+    public TMP_Text displayText;            // the big number
     public Image ruleBadge;
     public TMP_Text ruleText;
     public GameObject timerBar;
@@ -38,7 +48,7 @@ public class NumberPuzzle : MonoBehaviour
     public Color timerLowColor = new Color(0.9f, 0.2f, 0.2f);
 
     [Header("Start Condition")]
-    public bool waitForGuards = true;
+    public bool waitForGuards = true;       // the guards at the gate must be defeated first
     public EnemyHealth[] guards;
     public string guardsClearedMessage = "Outside guards eliminated";
     public float messageTime = 2.5f;
@@ -49,7 +59,7 @@ public class NumberPuzzle : MonoBehaviour
     public bool spawnDuringWarmup = false;
 
     [Header("Visibility")]
-    public float showDistance = 25f;
+    public float showDistance = 25f;        // the puzzle only shows and runs when the player is this close
 
     [Header("Rounds")]
     public int warmupRounds = 2;
@@ -59,18 +69,18 @@ public class NumberPuzzle : MonoBehaviour
     public int highestNumber = 4;
 
     [Header("Difficulty")]
-    public float startRoundTime = 6f;
-    public float endRoundTime = 2.5f;
-    public int shuffleFromRound = 4;
+    public float startRoundTime = 6f;       // seconds allowed in the first main round
+    public float endRoundTime = 2.5f;       // seconds allowed in the last main round
+    public int shuffleFromRound = 4;        // from this main round on, the targets swap numbers
     public bool timeoutCountsAsMiss = true;
 
     [Header("Timing")]
     public float pauseBetweenRounds = 0.8f;
 
     [Header("Sound")]
-    public AudioClip correctSound;
-    public AudioClip wrongSound;
-    public AudioClip solvedSound;
+    public AudioClip correctSound;          // optional
+    public AudioClip wrongSound;            // optional
+    public AudioClip solvedSound;           // optional
     [Range(0f, 1f)]
     public float soundVolume = 1f;
 
@@ -97,17 +107,9 @@ public class NumberPuzzle : MonoBehaviour
 
     void Start()
     {
-        PlayerMovement playerMovement = FindFirstObjectByType<PlayerMovement>();
-        if (playerMovement != null)
-        {
-            player = playerMovement.transform;
-        }
+        player = FindFirstObjectByType<PlayerMovement>().transform;
 
-        if (guards == null || guards.Length == 0)
-        {
-            guards = FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None);
-        }
-
+        // Remember which number each target starts with, so they can be put back after a shuffle.
         targets = FindObjectsByType<NumberTarget>(FindObjectsSortMode.None);
         originalNumbers = new int[targets.Length];
         for (int i = 0; i < targets.Length; i++)
@@ -116,13 +118,9 @@ public class NumberPuzzle : MonoBehaviour
         }
 
         ShowRoundUI(false);
-        SetText(displayText, "");
-        SetText(messageText, "");
-
-        if (panel != null)
-        {
-            panel.SetActive(false);
-        }
+        displayText.text = "";
+        messageText.text = "";
+        panel.SetActive(false);
 
         StartCoroutine(RunPuzzle());
     }
@@ -132,16 +130,19 @@ public class NumberPuzzle : MonoBehaviour
         AnimateFlash();
         AnimatePop();
 
+        // Show the panel only when the puzzle wants it and the player is close enough.
         bool show = panelWanted && (IsPlayerNear() || Time.time < forceShowUntil);
 
-        if (panel != null && panel.activeSelf != show)
+        if (panel.activeSelf != show)
         {
             panel.SetActive(show);
         }
     }
 
+    // The whole puzzle, from start to finish.
     IEnumerator RunPuzzle()
     {
+        // 1. Wait until the guards at the gate are dead.
         if (waitForGuards && guards.Length > 0)
         {
             while (GuardsAlive() > 0)
@@ -150,37 +151,39 @@ public class NumberPuzzle : MonoBehaviour
             }
 
             panelWanted = true;
-            SetText(displayText, "");
-            SetText(messageText, guardsClearedMessage);
+            displayText.text = "";
+            messageText.text = guardsClearedMessage;
             forceShowUntil = Time.time + messageTime;
             yield return new WaitForSeconds(messageTime);
         }
 
         panelWanted = true;
+        displayText.text = "";
+        messageText.text = "";
 
-        SetText(displayText, "");
-        SetText(messageText, "");
-
+        // 2. Wait until the player walks up to the gate.
         while (!IsPlayerNear())
         {
             yield return null;
         }
 
+        // 3. Countdown.
         for (int i = startCountdown; i > 0; i--)
         {
-            SetText(displayText, i.ToString());
-            SetText(messageText, "Get ready");
+            displayText.text = i.ToString();
+            messageText.text = "Get ready";
             Pop();
             yield return new WaitForSeconds(1f);
         }
 
         ShowRoundUI(true);
 
-        if (spawner != null && spawnDuringWarmup)
+        if (spawnDuringWarmup)
         {
             spawner.StartSpawning();
         }
 
+        // 4. Warm-up rounds: no timer, and a miss just repeats the round.
         inWarmup = true;
         warmupDone = 0;
 
@@ -193,12 +196,12 @@ public class NumberPuzzle : MonoBehaviour
             {
                 Correct();
                 warmupDone++;
-                SetText(messageText, "Correct!");
+                messageText.text = "Correct!";
             }
             else
             {
                 Miss();
-                SetText(messageText, "Wrong! Try again");
+                messageText.text = "Wrong! Try again";
             }
 
             UpdateProgress();
@@ -208,16 +211,14 @@ public class NumberPuzzle : MonoBehaviour
         if (warmupRounds > 0)
         {
             ShowRoundUI(false);
-            SetText(displayText, "");
-            SetText(messageText, "Warm-up done!");
+            displayText.text = "";
+            messageText.text = "Warm-up done!";
             yield return new WaitForSeconds(messageTime);
             ShowRoundUI(true);
         }
 
-        if (spawner != null)
-        {
-            spawner.StartSpawning();
-        }
+        // 5. Main rounds: timed, with extra guards arriving.
+        spawner.StartSpawning();
 
         inWarmup = false;
         mainDone = 0;
@@ -225,8 +226,14 @@ public class NumberPuzzle : MonoBehaviour
 
         while (mainDone < mainRounds)
         {
-            float progress = (mainRounds > 1) ? (float)mainDone / (mainRounds - 1) : 1f;
+            // The time allowed shrinks from startRoundTime to endRoundTime over the rounds.
+            float progress = 1f;
+            if (mainRounds > 1)
+            {
+                progress = (float)mainDone / (mainRounds - 1);
+            }
             float roundTime = Mathf.Lerp(startRoundTime, endRoundTime, progress);
+
             bool shuffle = shuffleFromRound > 0 && (mainDone + 1) >= shuffleFromRound;
 
             SetUpRound(roundTime, shuffle);
@@ -236,40 +243,48 @@ public class NumberPuzzle : MonoBehaviour
             {
                 Correct();
                 mainDone++;
-                SetText(messageText, "Correct!");
+                messageText.text = "Correct!";
                 UpdateProgress();
                 yield return new WaitForSeconds(pauseBetweenRounds);
                 continue;
             }
 
+            // Wrong target, or out of time.
             Miss();
-            bool counts = pendingResult == Result.Wrong || timeoutCountsAsMiss;
-            string message = (pendingResult == Result.TimeUp) ? "Too slow!" : "Wrong!";
 
-            if (counts)
+            string message = "Wrong!";
+            if (pendingResult == Result.TimeUp)
+            {
+                message = "Too slow!";
+            }
+
+            if (pendingResult == Result.Wrong || timeoutCountsAsMiss)
             {
                 misses++;
             }
 
             if (misses >= maxMisses)
             {
+                // Too many misses: the main rounds start again from zero.
                 mainDone = 0;
                 misses = 0;
                 UpdateProgress();
-                SetText(messageText, maxMisses + " misses! Starting over");
+                messageText.text = maxMisses + " misses! Starting over";
                 yield return new WaitForSeconds(messageTime);
             }
             else
             {
                 UpdateProgress();
-                SetText(messageText, message);
+                messageText.text = message;
                 yield return new WaitForSeconds(pauseBetweenRounds);
             }
         }
 
+        // 6. All rounds done.
         Solve();
     }
 
+    // Waits until a target is hit or the time runs out. A roundTime of 0 means no timer.
     IEnumerator WaitForResult(float roundTime)
     {
         pendingResult = Result.None;
@@ -278,6 +293,7 @@ public class NumberPuzzle : MonoBehaviour
 
         while (pendingResult == Result.None)
         {
+            // The timer only runs while the player is at the gate.
             if (roundTime > 0f && IsPlayerNear())
             {
                 timeLeft -= Time.deltaTime;
@@ -295,6 +311,7 @@ public class NumberPuzzle : MonoBehaviour
         acceptingHits = false;
     }
 
+    // Picks the number for a new round and puts it on screen.
     void SetUpRound(float roundTime, bool shuffle)
     {
         if (shuffle)
@@ -306,32 +323,40 @@ public class NumberPuzzle : MonoBehaviour
             RestoreTargets();
         }
 
-        do
+        // Pick a number that is different from the last one.
+        answer = Random.Range(1, highestNumber + 1);
+        while (answer == lastNumber)
         {
             answer = Random.Range(1, highestNumber + 1);
         }
-        while (answer == lastNumber);
-
         lastNumber = answer;
 
-        SetText(ruleText, instruction);
-        SetText(displayText, answer.ToString());
-        SetText(messageText, shuffle ? "The targets have moved!" : "");
+        ruleText.text = instruction;
+        displayText.text = answer.ToString();
 
-        if (timerBar != null)
+        if (shuffle)
         {
-            timerBar.SetActive(roundTime > 0f);
+            messageText.text = "The targets have moved!";
         }
+        else
+        {
+            messageText.text = "";
+        }
+
+        timerBar.SetActive(roundTime > 0f);
         UpdateTimerBar(roundTime, roundTime);
         UpdateProgress();
         Pop();
-
-        string stage = inWarmup ? "Warm-up " + (warmupDone + 1) : "Main " + (mainDone + 1);
     }
 
+    // Swaps the numbers on the targets around at random.
     void ShuffleTargets()
     {
-        int[] numbers = (int[])originalNumbers.Clone();
+        int[] numbers = new int[originalNumbers.Length];
+        for (int i = 0; i < numbers.Length; i++)
+        {
+            numbers[i] = originalNumbers[i];
+        }
 
         for (int i = numbers.Length - 1; i > 0; i--)
         {
@@ -354,13 +379,11 @@ public class NumberPuzzle : MonoBehaviour
         for (int i = 0; i < targets.Length; i++)
         {
             targets[i].number = numbers[i];
-            if (targets[i].label != null)
-            {
-                targets[i].label.text = numbers[i].ToString();
-            }
+            targets[i].label.text = numbers[i].ToString();
         }
     }
 
+    // Called by a NumberTarget when an arrow hits it.
     public void TargetHit(NumberTarget target)
     {
         if (!acceptingHits || pendingResult != Result.None)
@@ -368,7 +391,14 @@ public class NumberPuzzle : MonoBehaviour
             return;
         }
 
-        pendingResult = (target.number == answer) ? Result.Correct : Result.Wrong;
+        if (target.number == answer)
+        {
+            pendingResult = Result.Correct;
+        }
+        else
+        {
+            pendingResult = Result.Wrong;
+        }
     }
 
     void Correct()
@@ -385,33 +415,20 @@ public class NumberPuzzle : MonoBehaviour
 
     void Solve()
     {
-        if (spawner != null)
-        {
-            spawner.StopSpawning();
-        }
+        spawner.StopSpawning();
 
         RestoreTargets();
         ShowRoundUI(false);
-        SetText(displayText, "");
-        SetText(messageText, "");
+        displayText.text = "";
+        messageText.text = "";
         panelWanted = false;
         PlaySound(solvedSound);
 
-        if (gate != null)
-        {
-            gate.Open();
-        }
-        else
-        {
-        }
+        gate.Open();
     }
 
     bool IsPlayerNear()
     {
-        if (player == null)
-        {
-            return true;
-        }
         return Vector3.Distance(player.position, transform.position) <= showDistance;
     }
 
@@ -420,7 +437,7 @@ public class NumberPuzzle : MonoBehaviour
         int alive = 0;
         foreach (EnemyHealth guard in guards)
         {
-            if (guard != null && !guard.IsDead())
+            if (!guard.IsDead())
             {
                 alive++;
             }
@@ -428,45 +445,45 @@ public class NumberPuzzle : MonoBehaviour
         return alive;
     }
 
+    // Shows or hides the parts of the panel that are only used during a round.
     void ShowRoundUI(bool visible)
     {
-        if (ruleBadge != null)
-        {
-            ruleBadge.gameObject.SetActive(visible);
-        }
-        else if (ruleText != null)
-        {
-            ruleText.gameObject.SetActive(visible);
-        }
+        ruleBadge.gameObject.SetActive(visible);
+        progressText.gameObject.SetActive(visible);
 
-        if (timerBar != null && !visible)
+        if (!visible)
         {
             timerBar.SetActive(false);
-        }
-
-        if (progressText != null)
-        {
-            progressText.gameObject.SetActive(visible);
         }
     }
 
     void UpdateTimerBar(float timeLeft, float roundTime)
     {
-        if (timerFill == null || roundTime <= 0f)
+        if (roundTime <= 0f)
         {
             return;
         }
 
         float left = Mathf.Clamp01(timeLeft / roundTime);
         timerFill.fillAmount = left;
-        timerFill.color = (left < 0.33f) ? timerLowColor : timerColor;
+
+        // The bar turns red for the last third.
+        if (left < 0.33f)
+        {
+            timerFill.color = timerLowColor;
+        }
+        else
+        {
+            timerFill.color = timerColor;
+        }
     }
 
+    // Writes the progress line: "Warm-up 1 / 2", or dots for the main rounds and an X per miss.
     void UpdateProgress()
     {
         if (inWarmup)
         {
-            SetText(progressText, "Warm-up " + Mathf.Min(warmupDone + 1, warmupRounds) + " / " + warmupRounds);
+            progressText.text = "Warm-up " + Mathf.Min(warmupDone + 1, warmupRounds) + " / " + warmupRounds;
             return;
         }
 
@@ -477,7 +494,15 @@ public class NumberPuzzle : MonoBehaviour
             {
                 text += " ";
             }
-            text += (i < mainDone) ? "●" : "○";
+
+            if (i < mainDone)
+            {
+                text += "●";
+            }
+            else
+            {
+                text += "○";
+            }
         }
 
         if (misses > 0)
@@ -489,9 +514,10 @@ public class NumberPuzzle : MonoBehaviour
             }
         }
 
-        SetText(progressText, text);
+        progressText.text = text;
     }
 
+    // Colours the panel for a moment, then lets it fade back.
     void Flash(Color color)
     {
         flashColor = color;
@@ -500,15 +526,11 @@ public class NumberPuzzle : MonoBehaviour
 
     void AnimateFlash()
     {
-        if (panelImage == null)
-        {
-            return;
-        }
-
         flashAmount = Mathf.Max(0f, flashAmount - Time.deltaTime * 2.5f);
         panelImage.color = Color.Lerp(panelColor, flashColor, flashAmount);
     }
 
+    // Makes the big number jump in size for a moment.
     void Pop()
     {
         popAmount = 1f;
@@ -516,23 +538,11 @@ public class NumberPuzzle : MonoBehaviour
 
     void AnimatePop()
     {
-        if (displayText == null)
-        {
-            return;
-        }
-
         popAmount = Mathf.Max(0f, popAmount - Time.deltaTime * 4f);
         displayText.rectTransform.localScale = Vector3.one * (1f + 0.25f * popAmount);
     }
 
-    void SetText(TMP_Text text, string value)
-    {
-        if (text != null)
-        {
-            text.text = value;
-        }
-    }
-
+    // The sound slots are optional, so only play one that has been filled in.
     void PlaySound(AudioClip clip)
     {
         if (clip != null)
@@ -540,5 +550,4 @@ public class NumberPuzzle : MonoBehaviour
             AudioSource.PlayClipAtPoint(clip, transform.position, soundVolume);
         }
     }
-
 }

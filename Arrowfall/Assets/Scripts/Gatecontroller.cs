@@ -1,11 +1,10 @@
 // GateController.cs
 // Rayan Alduhaiman
 // IT 485/585 - ArrowFall
-// Swings the gate doors open from their closed position.
+// Swings doors open from their closed position.
 // Opens when the player presses the open key, or when another script calls Open()
-// (for example, the three-target puzzle).
-// Each door turns around the gate's vertical axis by its own open angle,
-// so one door can swing left and the other right.
+// (the number puzzle opens the castle gate, the shed escape opens the shed door).
+// Each door turns by its own open angle, so one can swing left and the other right.
 
 using System.Collections;
 using UnityEngine;
@@ -24,7 +23,7 @@ public class GateController : MonoBehaviour
 
     [Header("Opening")]
     public KeyCode openKey = KeyCode.G;
-    public bool keyCanOpen = true;          // turn off once the target puzzle should be the only way in
+    public bool keyCanOpen = true;          // turn off once a puzzle should be the only way in
     public float openTime = 2f;             // seconds for the doors to swing fully open
 
     [Header("Sound")]
@@ -38,21 +37,15 @@ public class GateController : MonoBehaviour
 
     void Start()
     {
-        // The rotation each door has in the scene is its closed position.
         closedRotations = new Quaternion[doors.Length];
         openRotations = new Quaternion[doors.Length];
 
         for (int i = 0; i < doors.Length; i++)
         {
-            if (doors[i].door == null)
-            {
-                continue;
-            }
-
+            // The rotation each door has in the scene is its closed position.
             closedRotations[i] = doors[i].door.localRotation;
 
-            // Turning around the parent's up axis keeps the door upright,
-            // even if the model was imported lying on its side.
+            // Turning around the up axis keeps the door upright.
             openRotations[i] = Quaternion.Euler(0f, doors[i].openAngle, 0f) * closedRotations[i];
         }
     }
@@ -88,6 +81,7 @@ public class GateController : MonoBehaviour
         return isOpen;
     }
 
+    // Turns the doors a little every frame until openTime has passed.
     IEnumerator Swing()
     {
         float time = 0f;
@@ -97,14 +91,11 @@ public class GateController : MonoBehaviour
             time += Time.deltaTime;
 
             // Starts slowly, speeds up, then settles, like a heavy gate.
-            float progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(time / openTime));
+            float progress = Mathf.SmoothStep(0f, 1f, time / openTime);
 
             for (int i = 0; i < doors.Length; i++)
             {
-                if (doors[i].door != null)
-                {
-                    doors[i].door.localRotation = Quaternion.Slerp(closedRotations[i], openRotations[i], progress);
-                }
+                doors[i].door.localRotation = Quaternion.Slerp(closedRotations[i], openRotations[i], progress);
             }
 
             yield return null;

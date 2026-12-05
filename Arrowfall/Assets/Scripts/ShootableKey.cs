@@ -1,11 +1,9 @@
 // ShootableKey.cs
 // Rayan Alduhaiman
 // IT 485/585 - ArrowFall
-// A key that hangs from a rafter inside the shed, out of reach.
-// It starts kinematic so it stays on its hook. Arrow.cs calls TakeDamage on
-// whatever it hits, so when an arrow strikes the key it drops: the Rigidbody
-// wakes up, gravity turns on, and it falls to the floor for the player to pick up.
-// This is the safe bow tutorial at the start of Level 1.
+// A key that hangs from a rope inside the shed, out of reach.
+// It starts frozen in place. Arrow.cs calls TakeDamage on whatever it hits,
+// so when an arrow strikes the key it drops to the floor for the player to pick up.
 
 using UnityEngine;
 
@@ -13,8 +11,8 @@ using UnityEngine;
 public class ShootableKey : MonoBehaviour
 {
     [Header("Drop")]
-    public float dropImpulse = 0.5f;        // small downward nudge so it leaves the hook cleanly
-    public GameObject rope;                 // the rope holding the key; hidden when the key is shot down
+    public float dropImpulse = 0.5f;        // small downward push so it leaves the rope cleanly
+    public GameObject rope;                 // the rope holding the key, hidden when the key is shot down
 
     [Header("Sound")]
     public AudioClip shotSound;             // optional clink when the key is knocked down
@@ -27,46 +25,34 @@ public class ShootableKey : MonoBehaviour
 
     void Awake()
     {
-        rb = GetComponent<Rigidbody>();
         // Hang in place until it is hit.
+        rb = GetComponent<Rigidbody>();
         rb.isKinematic = true;
         rb.useGravity = false;
     }
 
-    // Arrow.cs sends this to whatever it hits (same hook the number targets use).
+    // Arrow.cs sends this to whatever it hits.
     public void TakeDamage(int amount)
-    {
-        Drop();
-    }
-
-    // Also drop on a direct collision, in case something bumps it.
-    public void Drop()
     {
         if (isShot)
         {
             return;
         }
+
         isShot = true;
         shotTime = Time.time;
 
-        // Leave the rafter but keep its current world position.
+        // Let go of the rope but stay at the same spot in the world.
         transform.SetParent(null, true);
+        rope.SetActive(false);
 
-        // The rope is "cut" when the key is shot down.
-        if (rope != null)
-        {
-            rope.SetActive(false);
-        }
-
-        // Shrink the tall "aim" collider back to the key itself so the fallen key
-        // does not leave an invisible column where the rope used to be.
+        // While hanging, the collider is tall so it is easier to hit.
+        // Shrink it back to the size of the key itself now that it falls.
         BoxCollider box = GetComponent<BoxCollider>();
-        if (box != null)
-        {
-            box.center = Vector3.zero;
-            box.size = new Vector3(0.35f, 0.5f, 0.35f);
-        }
+        box.center = Vector3.zero;
+        box.size = new Vector3(0.35f, 0.5f, 0.35f);
 
+        // Let it fall.
         rb.isKinematic = false;
         rb.useGravity = true;
         rb.AddForce(Vector3.down * dropImpulse, ForceMode.Impulse);
@@ -77,14 +63,8 @@ public class ShootableKey : MonoBehaviour
         }
     }
 
-    // ShedEscape checks this before it offers the pick-up prompt.
-    public bool IsShot()
-    {
-        return isShot;
-    }
-
     // True once the key has been shot down and has come to rest on the floor.
-    // Used for the automatic pick-up, so the key cannot be grabbed out of the air.
+    // ShedEscape uses this so the key cannot be grabbed out of the air.
     public bool HasLanded()
     {
         return isShot && Time.time - shotTime > 0.4f && rb.linearVelocity.sqrMagnitude < 0.25f;

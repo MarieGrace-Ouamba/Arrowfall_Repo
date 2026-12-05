@@ -15,7 +15,7 @@ using TMPro;
 public class ChestLock : MonoBehaviour
 {
     [Header("Player")]
-    public Transform player;                // found automatically if left empty
+    public Transform player;
     public PlayerLook playerLook;           // switched off while the lock is on screen
     public PlayerMovement playerMovement;   // switched off while the lock is on screen
     public BowShoot bowShoot;               // switched off until the bow is picked up
@@ -66,15 +66,6 @@ public class ChestLock : MonoBehaviour
 
     void Start()
     {
-        if (player == null)
-        {
-            PlayerMovement pm = FindFirstObjectByType<PlayerMovement>();
-            if (pm != null)
-            {
-                player = pm.transform;
-            }
-        }
-
         lockScreen.SetActive(false);
         bowOnChest.SetActive(false);
 
@@ -275,6 +266,7 @@ public class ChestLock : MonoBehaviour
         PlaySound(pickupSound);
     }
 
+    // The sound slots are optional, so only play one that has been filled in.
     void PlaySound(AudioClip clip)
     {
         if (clip != null)

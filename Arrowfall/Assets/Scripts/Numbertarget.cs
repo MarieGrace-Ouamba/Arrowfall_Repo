@@ -12,28 +12,20 @@ public class NumberTarget : MonoBehaviour
     [Header("Target")]
     [Range(1, 4)]
     public int number = 1;
-    public NumberPuzzle puzzle;             // found automatically if left empty
-    public TMP_Text label;                  // optional text on the target, filled in with its number
+    public TMP_Text label;                  // the text on the target, filled in with its number
 
     [Header("Feedback")]
     public float pulseSize = 0.2f;          // how much the target grows when hit, 0.2 = 20%
 
+    private NumberPuzzle puzzle;
     private Vector3 baseScale;
     private float pulse = 0f;
     private float lastHitTime = -10f;
 
     void Start()
     {
-        if (puzzle == null)
-        {
-            puzzle = FindFirstObjectByType<NumberPuzzle>();
-        }
-
-        if (label != null)
-        {
-            label.text = number.ToString();
-        }
-
+        puzzle = FindFirstObjectByType<NumberPuzzle>();
+        label.text = number.ToString();
         baseScale = transform.localScale;
     }
 
@@ -73,9 +65,6 @@ public class NumberTarget : MonoBehaviour
         lastHitTime = Time.time;
         pulse = 1f;
 
-        if (puzzle != null)
-        {
-            puzzle.TargetHit(this);
-        }
+        puzzle.TargetHit(this);
     }
 }
