@@ -1,8 +1,3 @@
-// SecretWall.cs
-// Put this on a wall piece that hides the secret room. It needs a normal Collider
-// (NOT a trigger) on the same object. Arrows already call "TakeDamage" on whatever they hit,
-// so shooting this wall a few times breaks it open.
-// Tip: give it a slightly different color or cracks, so players are tempted to shoot it.
 
 using UnityEngine;
 
