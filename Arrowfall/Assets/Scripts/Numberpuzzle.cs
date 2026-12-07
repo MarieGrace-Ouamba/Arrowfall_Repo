@@ -70,8 +70,11 @@ public class NumberPuzzle : MonoBehaviour
 
     [Header("Difficulty")]
     public float startRoundTime = 6f;       // seconds allowed in the first main round
-    public float endRoundTime = 2.5f;       // seconds allowed in the last main round
-    public int shuffleFromRound = 4;        // from this main round on, the targets swap numbers
+    public float minRoundTime = 2.5f;
+    public float maxRoundTime = 8f;
+    public float timeStepDown = 0.5f;
+    public float timeStepUp = 1f;
+    public int shuffleStreak = 3;
     public bool timeoutCountsAsMiss = true;
 
     [Header("Timing")]
@@ -97,6 +100,7 @@ public class NumberPuzzle : MonoBehaviour
     private int warmupDone = 0;
     private int mainDone = 0;
     private int misses = 0;
+    private int streak = 0;
 
     private NumberTarget[] targets;
     private int[] originalNumbers;
@@ -223,18 +227,12 @@ public class NumberPuzzle : MonoBehaviour
         inWarmup = false;
         mainDone = 0;
         misses = 0;
+        streak = 0;
+        float roundTime = startRoundTime;
 
         while (mainDone < mainRounds)
         {
-            // The time allowed shrinks from startRoundTime to endRoundTime over the rounds.
-            float progress = 1f;
-            if (mainRounds > 1)
-            {
-                progress = (float)mainDone / (mainRounds - 1);
-            }
-            float roundTime = Mathf.Lerp(startRoundTime, endRoundTime, progress);
-
-            bool shuffle = shuffleFromRound > 0 && (mainDone + 1) >= shuffleFromRound;
+            bool shuffle = streak >= shuffleStreak;
 
             SetUpRound(roundTime, shuffle);
             yield return StartCoroutine(WaitForResult(roundTime));
@@ -243,6 +241,8 @@ public class NumberPuzzle : MonoBehaviour
             {
                 Correct();
                 mainDone++;
+                streak++;
+                roundTime = Mathf.Max(roundTime - timeStepDown, minRoundTime);
                 messageText.text = "Correct!";
                 UpdateProgress();
                 yield return new WaitForSeconds(pauseBetweenRounds);
@@ -251,6 +251,8 @@ public class NumberPuzzle : MonoBehaviour
 
             // Wrong target, or out of time.
             Miss();
+            streak = 0;
+            roundTime = Mathf.Min(roundTime + timeStepUp, maxRoundTime);
 
             string message = "Wrong!";
             if (pendingResult == Result.TimeUp)
