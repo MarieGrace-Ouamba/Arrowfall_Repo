@@ -31,6 +31,18 @@ public class Arrow : MonoBehaviour
 
     void OnCollisionEnter(Collision collision)
     {
+        // NEW: the arrow must never hurt (or stick to) the player who shot it.
+        if (collision.gameObject.GetComponentInParent<PlayerHealth>() != null)
+        {
+            // Make every collider on the arrow ignore the player's collider
+            foreach (Collider arrowCollider in GetComponentsInChildren<Collider>())
+            {
+                Physics.IgnoreCollision(collision.collider, arrowCollider);
+            }
+
+            return;
+        }
+
         if (hasHit)
             return;
 
