@@ -459,8 +459,10 @@ public class SlenderBoss : MonoBehaviour
         if (state == State.Dead)
         {
             GUI.Box(
-                new Rect(Screen.width / 2f - 280f, 75f, 560f, 60f),
-                "Slender defeated! Key 3 collected.\nOpen Door 3 to continue.",
+                new Rect(Screen.width / 2f - 350f, 75f, 700f, 90f),
+                "Slender defeated! Key 3 collected!\n" +
+                "The final door is straight ahead.\n" +
+                "Open it to reach Level 3!",
                 style);
 
             return;

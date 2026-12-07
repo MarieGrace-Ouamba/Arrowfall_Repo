@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using TMPro;
 
 public class CastleQuiz : MonoBehaviour
@@ -10,8 +11,13 @@ public class CastleQuiz : MonoBehaviour
     [Header("Object revealed when the player passes")]
     public GameObject key2;
 
+    [Header("Player Health")]
+    public PlayerHealth playerHealth;
+
     [Header("Movement, camera and shooting scripts")]
     public MonoBehaviour[] controlsToDisable;
+
+    public bool QuizPassed { get; private set; }
 
     private class Question
     {
@@ -28,7 +34,6 @@ public class CastleQuiz : MonoBehaviour
         }
     }
 
-    // Correct answer: 0 = A, 1 = B, 2 = C.
     private Question[] questions =
     {
         new Question("Which planet is known as the Red Planet?",
@@ -52,6 +57,7 @@ public class CastleQuiz : MonoBehaviour
     private int correctAnswers;
     private bool finished;
     private bool sessionActive;
+    private int openedFrame;
 
     private float previousTimeScale;
     private CursorLockMode previousCursorLock;
@@ -63,6 +69,7 @@ public class CastleQuiz : MonoBehaviour
         for (int i = 0; i < answerButtons.Length; i++)
         {
             int answerIndex = i;
+
             answerButtons[i].onClick.AddListener(
                 () => Answer(answerIndex));
         }
@@ -70,14 +77,21 @@ public class CastleQuiz : MonoBehaviour
 
     void OnEnable()
     {
+        if (QuizPassed)
+        {
+            gameObject.SetActive(false);
+            return;
+        }
+
         currentQuestion = 0;
         correctAnswers = 0;
         finished = false;
+        openedFrame = Time.frameCount;
 
         if (key2 != null)
             key2.SetActive(false);
 
-        // Shuffle question indices without repetitions.
+        // Shuffle the questions.
         order = new int[questions.Length];
 
         for (int i = 0; i < order.Length; i++)
@@ -86,6 +100,7 @@ public class CastleQuiz : MonoBehaviour
         for (int i = order.Length - 1; i > 0; i--)
         {
             int randomIndex = Random.Range(0, i + 1);
+
             int temp = order[i];
             order[i] = order[randomIndex];
             order[randomIndex] = temp;
@@ -110,6 +125,7 @@ public class CastleQuiz : MonoBehaviour
         }
 
         sessionActive = true;
+
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -117,9 +133,29 @@ public class CastleQuiz : MonoBehaviour
         ShowQuestion();
     }
 
+    void Update()
+    {
+        // Prevent the opening key from closing the quiz.
+        if (Time.frameCount == openedFrame)
+            return;
+
+        if (Keyboard.current != null &&
+            Keyboard.current.eKey.wasPressedThisFrame)
+        {
+            if (!QuizPassed)
+            {
+                Debug.Log(
+                    "Quiz cancelled. Door remains locked.");
+            }
+
+            gameObject.SetActive(false);
+        }
+    }
+
     void ShowQuestion()
     {
-        Question question = questions[order[currentQuestion]];
+        Question question =
+            questions[order[currentQuestion]];
 
         questionText.text =
             $"Question {currentQuestion + 1} / 5\n" +
@@ -128,7 +164,9 @@ public class CastleQuiz : MonoBehaviour
         for (int i = 0; i < answerButtons.Length; i++)
         {
             answerButtons[i].gameObject.SetActive(true);
-            answerButtons[i].GetComponentInChildren<TMP_Text>().text =
+
+            answerButtons[i]
+                .GetComponentInChildren<TMP_Text>().text =
                 question.answers[i];
         }
     }
@@ -141,14 +179,15 @@ public class CastleQuiz : MonoBehaviour
             return;
         }
 
-        Question question = questions[order[currentQuestion]];
+        Question question =
+            questions[order[currentQuestion]];
 
         if (answerIndex == question.correct)
             correctAnswers++;
 
         currentQuestion++;
 
-        if (currentQuestion < 5)
+        if (currentQuestion < questions.Length)
             ShowQuestion();
         else
             ShowResult();
@@ -157,18 +196,43 @@ public class CastleQuiz : MonoBehaviour
     void ShowResult()
     {
         finished = true;
-        bool passed = correctAnswers >= 3;
 
-        questionText.text = passed
-            ? $"You scored {correctAnswers}/5!\n" +
-              "Collect Key 2 to unlock Door 2."
-            : $"You scored {correctAnswers}/5.\n" +
-              "You need at least 3 correct answers.";
+        QuizPassed = correctAnswers >= 3;
 
-        if (passed && key2 != null)
+        // Failed quiz.
+        if (!QuizPassed)
+        {
+            Debug.Log(
+                "Quiz failed. Player loses 1/3 health.");
+
+            // Restore player controls before applying damage.
+            gameObject.SetActive(false);
+
+            if (playerHealth != null)
+            {
+                playerHealth.TakeQuizDamage();
+            }
+            else
+            {
+                Debug.LogWarning(
+                    "PlayerHealth is not assigned!");
+            }
+
+            return;
+        }
+
+        // Passed quiz.
+        Debug.Log("Quiz passed. Door unlocked.");
+
+        questionText.text =
+            $"You scored {correctAnswers}/5!\n" +
+            "Collect Key 2 to unlock Door 2.";
+
+        if (key2 != null)
             key2.SetActive(true);
 
-        answerButtons[0].GetComponentInChildren<TMP_Text>().text =
+        answerButtons[0]
+            .GetComponentInChildren<TMP_Text>().text =
             "Continue";
 
         answerButtons[1].gameObject.SetActive(false);
@@ -181,6 +245,7 @@ public class CastleQuiz : MonoBehaviour
             return;
 
         sessionActive = false;
+
         Time.timeScale = previousTimeScale;
         Cursor.lockState = previousCursorLock;
         Cursor.visible = previousCursorVisible;
