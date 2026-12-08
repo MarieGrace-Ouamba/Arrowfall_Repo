@@ -148,11 +148,14 @@ public class BowShoot : MonoBehaviour
         Vector3 direction = AimDirection(spawnPos);
         GameObject arrow = Instantiate(arrowPrefab, spawnPos, Quaternion.LookRotation(direction));
 
-        // Arrows spawn inside the player's capsule, so ignore it or they hit us first.
+        // Arrows spawn inside the player, so ignore every collider on the player or they hit us first.
         Collider arrowCollider = arrow.GetComponent<Collider>();
         if (arrowCollider != null && playerController != null)
         {
-            Physics.IgnoreCollision(arrowCollider, playerController);
+            foreach (Collider playerCollider in playerController.GetComponentsInChildren<Collider>())
+            {
+                Physics.IgnoreCollision(arrowCollider, playerCollider);
+            }
         }
 
         Arrow arrowScript = arrow.GetComponent<Arrow>();

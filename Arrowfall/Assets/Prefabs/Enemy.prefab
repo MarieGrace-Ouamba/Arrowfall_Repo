@@ -78,6 +78,10 @@ MonoBehaviour:
   eyeHeight: 1.6
   attackDistance: 2
   chaseSpeed: 3.5
+  patrolPoints: []
+  patrolSpeed: 2
+  patrolWaitTime: 2
+  patrolArrivalDistance: 0.3
 --- !u!136 &5732155072688969661
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -187,6 +191,14 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 20c97fb60cf4eba4a9261ca97fb75147, type: 3}
       propertyPath: m_Name
       value: Knight 07 for UE
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 20c97fb60cf4eba4a9261ca97fb75147, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: b28401caec0123f439c12382c4773fcd, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 20c97fb60cf4eba4a9261ca97fb75147, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

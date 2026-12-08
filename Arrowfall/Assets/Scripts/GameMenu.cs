@@ -4,8 +4,8 @@
 // One menu used two ways: as the main menu when the game starts, and as the
 // pause menu when the pause key is pressed during play.
 // It has a Settings page (master volume) and a Controls page.
-// The whole menu is the GameMenu prefab. Drag it into any level that has the
-// Player and an EventSystem and it works; it finds the player's bow by itself.
+// The whole menu is the GameMenu prefab. It is placed in Level 1 and stays
+// alive when the next level loads, so every level uses the same menu.
 
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,10 +50,19 @@ public class GameMenu : MonoBehaviour
     private CursorLockMode cursorModeBefore;
     private bool cursorVisibleBefore;
 
+    void Awake()
+    {
+        if (FindObjectsByType<GameMenu>(FindObjectsSortMode.None).Length > 1)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        DontDestroyOnLoad(gameObject);
+    }
+
     void Start()
     {
-        bow = FindFirstObjectByType<BowShoot>();
-
         // Use the volume saved last time (1 = full volume if nothing was saved).
         float volume = PlayerPrefs.GetFloat("MasterVolume", 1f);
         AudioListener.volume = volume;
@@ -132,6 +141,7 @@ public class GameMenu : MonoBehaviour
         Cursor.visible = true;
 
         // Stop the bow so clicking a button does not shoot an arrow.
+        bow = FindFirstObjectByType<BowShoot>();
         bowWasEnabled = bow.enabled;
         bow.enabled = false;
     }
@@ -169,8 +179,7 @@ public class GameMenu : MonoBehaviour
 
     public void OnRestart()
     {
-        // Time scale survives a scene reload, so unfreeze first.
-        Time.timeScale = 1f;
+        CloseMenu();
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
