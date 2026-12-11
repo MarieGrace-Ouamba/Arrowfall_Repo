@@ -6,8 +6,12 @@ public class TreasureChest : MonoBehaviour
 {
     public GameObject hint;          // "Press E to recover the villagers' gold"
     public TMP_Text message;         // "You found the villagers' stolen gold!"
-    public Animator animator;       
-    public float messageDelay = 1f; 
+    public Animator animator;        
+    public float messageDelay = 1f;  
+
+    [Header("The ending")]
+    public SymbolLock symbolLock;  
+    public float winDelay = 2f;      
 
     private bool playerNear = false;
     private bool opened = false;
@@ -32,7 +36,7 @@ public class TreasureChest : MonoBehaviour
             opened = true;
             hint.SetActive(false);
 
-            animator.SetTrigger("Open");               
+            animator.SetTrigger("Open");               // plays your opening animation
             Invoke("ShowMessage", messageDelay);       // show the message after the animation
         }
     }
@@ -40,12 +44,22 @@ public class TreasureChest : MonoBehaviour
     void ShowMessage()
     {
         message.gameObject.SetActive(true);
-        Invoke("HideMessage", 4f);                     // hide it again after 4 seconds
+        Invoke("HideMessage", winDelay);               // hide it when the win screen appears
+        Invoke("Win", winDelay);                       // the game ends
     }
 
     void HideMessage()
     {
         message.gameObject.SetActive(false);
+    }
+
+    // Shows the win screen
+    void Win()
+    {
+        if (symbolLock != null)
+        {
+            symbolLock.ShowWinPanel();
+        }
     }
 
     void OnTriggerEnter(Collider other)
