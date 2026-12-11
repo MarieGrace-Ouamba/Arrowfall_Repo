@@ -47,7 +47,12 @@ public class Arrow : MonoBehaviour
             return;
 
         hasHit = true;
-
+        // NEW: If the player finds the big crystal, arrows are three times stronger
+       
+        if (GameProgress.arrowUpgraded)
+        {
+            damage = damage * 3;     
+        }
         // Find Slender even when the arrow hits a child collider.
         SlenderBoss slender =
             collision.collider.GetComponentInParent<SlenderBoss>();

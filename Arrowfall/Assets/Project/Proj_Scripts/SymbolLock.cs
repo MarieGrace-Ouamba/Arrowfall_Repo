@@ -1,5 +1,4 @@
-// Marie-Grace Ouamba
-// The prison lock. The player presses four symbol buttons in the right order to open the cell.
+// The prison lock. The player presses four symbol buttons in the right order,nthen uses the key found earlier to open the cell.
 
 using TMPro;
 using UnityEngine;
@@ -19,11 +18,11 @@ public class SymbolLock : MonoBehaviour
     public Button crownButton;
 
     [Header("Other UI")]
-    public GameObject hintObject;   
-    public GameObject puzzlePanel;   
-    public TMP_Text messageText;     
+    public GameObject hintObject;
+    public GameObject puzzlePanel;
+    public TMP_Text messageText;
     public Button closeButton;
-    public GameObject winPanel;      
+    public GameObject winPanel;
     public Button restartButton;
 
     [Header("The cell door")]
@@ -35,9 +34,9 @@ public class SymbolLock : MonoBehaviour
     private int step = 0;            // how many symbols the player has got right so far
     private bool playerNear = false;
     private bool puzzleOpen = false;
-    private bool solved = false;
+    private bool symbolsSolved = false;   // NEW: the symbols are correct, but the cell may still need the key
+    private bool solved = false;          // the cell is open
 
-    
     private PlayerMovement movement;
     private PlayerLook look;
     private BowShoot bow;
@@ -52,12 +51,10 @@ public class SymbolLock : MonoBehaviour
         closeButton.onClick.AddListener(ClosePuzzle);
         restartButton.onClick.AddListener(RestartGame);
 
-        
         hintObject.SetActive(false);
         puzzlePanel.SetActive(false);
         winPanel.SetActive(false);
 
-        
         GameObject player = GameObject.FindWithTag("Player");
         movement = player.GetComponent<PlayerMovement>();
         look = player.GetComponentInChildren<PlayerLook>();
@@ -75,12 +72,18 @@ public class SymbolLock : MonoBehaviour
 
         if (!puzzleOpen)
         {
-            
             hintObject.SetActive(playerNear && bossIsDead);
 
             if (playerNear && bossIsDead && Keyboard.current.eKey.wasPressedThisFrame)
             {
-                OpenPuzzle();
+                if (symbolsSolved)
+                {
+                    TryOpenCell();      // NEW: the symbols are done, so try the key again
+                }
+                else
+                {
+                    OpenPuzzle();
+                }
             }
         }
         else if (Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -89,7 +92,6 @@ public class SymbolLock : MonoBehaviour
         }
     }
 
-   
     void OnTriggerEnter(Collider other)
     {
         if (other.CompareTag("Player"))
@@ -126,24 +128,20 @@ public class SymbolLock : MonoBehaviour
         UnfreezePlayer();
     }
 
-   
     void PressMoon() { Press("Moon"); }
     void PressSun() { Press("Sun"); }
     void PressFlame() { Press("Flame"); }
     void PressCrown() { Press("Crown"); }
 
-   
     void Press(string symbol)
     {
-        Debug.Log("Pressed " + symbol);
-
         if (symbol == solution[step])
         {
             step = step + 1;
 
             if (step == solution.Length)
             {
-                Solve();
+                SymbolsDone();
             }
             else
             {
@@ -157,13 +155,39 @@ public class SymbolLock : MonoBehaviour
         }
     }
 
-    void Solve()
+    // NEW: the four symbols are right. Close the puzzle and check for the key.
+    void SymbolsDone()
     {
-        solved = true;
+        symbolsSolved = true;
 
-        puzzlePanel.SetActive(false);
-        cellDoor.SetActive(false);  
-        winPanel.SetActive(true);    // the player stays frozen and the mouse stays free for the Restart button
+        ClosePuzzle();
+        TryOpenCell();
+    }
+
+    // NEW: opens the cell if the player has the key
+    void TryOpenCell()
+    {
+        if (GameProgress.hasKey)
+        {
+            solved = true;
+            hintObject.SetActive(false);
+            cellDoor.SetActive(false);
+
+            ObjectiveManager.Instance.ShowMessage(
+                "You use the key you found earlier. The villagers are free! Now find their stolen gold.");
+        }
+        else
+        {
+            ObjectiveManager.Instance.ShowMessage(
+                "The symbols glow, but the cell is still locked. You need a key. Maybe you left it behind...");
+        }
+    }
+
+   
+    public void ShowWinPanel()
+    {
+        winPanel.SetActive(true);
+        FreezePlayer();
     }
 
     void RestartGame()
@@ -182,7 +206,6 @@ public class SymbolLock : MonoBehaviour
         Cursor.visible = true;
     }
 
-    
     void UnfreezePlayer()
     {
         movement.enabled = true;
